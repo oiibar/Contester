@@ -23,7 +23,15 @@ function ContestsContent({ token }) {
   const past = [];
 
   if (!contests || contests.length === 0) {
-    return <p>No contests available.</p>;
+    return (
+        <div className="empty-state">
+          <div className="empty-icon">🏆</div>
+          <h2>No Contests Available</h2>
+          <p>
+            There are currently no contests to display. Please check back later.
+          </p>
+        </div>
+    );
   }
 
   for (const c of contests) {
