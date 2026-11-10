@@ -1,76 +1,105 @@
-<h1 align="center" id="title">Contester IN PROGRESS...</h1>
+# Contester
 
-<p align="center"><img src="https://socialify.git.ci/oiibar/Contester/image?language=1&name=1&owner=1&theme=Light" alt="project-image"></p>
+[![CI](https://github.com/oiibar/Contester/actions/workflows/ci.yml/badge.svg)](https://github.com/oiibar/Contester/actions/workflows/ci.yml)
 
-<p id="description">This is a user-friendly and simple version of a <a href="http://contester.astanait.edu.kz">Contester</a> coding contest web app</p>
+Contester is a platform for programming contests. Admins publish contests
+with stdin/stdout problems and hidden tests. Participants solve them in
+Python, JavaScript, Java or C++ in the browser. A sandboxed judge checks every
+submission on the server, and the standings update from the verdicts.
 
-<h2>🧐 Features</h2>
+![Contest problem with the code editor and a judged submission](docs/images/problem.png)
 
-Here're some of the project's best features:
+| Contests | Standings | Leaderboard |
+|---|---|---|
+| ![Contest list](docs/images/contests.png) | ![ICPC-style standings](docs/images/standings.png) | ![Global leaderboard](docs/images/leaderboard.png) |
 
-- Filter contests
-- Code editor
-- Competition with other users
+## Features
 
-<h2>🛠️ Installation Steps:</h2>
+- **Online judge.** Submissions run in [Piston](https://github.com/engineer-man/piston)
+  sandboxes against hidden tests, with time and memory limits. Verdicts:
+  accepted, wrong answer, time and memory limit exceeded, runtime and
+  compilation errors. "Run" tries a solution on custom input first.
+- **Contests.** Upcoming, live and past rounds, registration, ICPC-style
+  standings (points, then penalty minutes), and practice after the end.
+- **Accounts.** E-mail verification, password reset, profile, password
+  change, logout on all devices and account deletion.
+- **Admin pages.** Contests, problems with Markdown statements, test cases
+  and rejudging.
+- **Discussions** on every problem, a **global leaderboard** and **public
+  profiles** with recent activity.
 
-<p>1. Clone the project</p>
+## Quick start
 
-```
-git clone https://github.com/oiibar/Contester.git
-```
+Requirements: Docker with Compose v2.24 or later. The judge container runs
+privileged; see [docs/deployment.md](docs/deployment.md#requirements).
 
-<p>2. Navigate to the client folder</p>
-
-```
-cd Contester/client
-```
-
-<p>3. Install client-side packages</p>
-
-```
-npm i
-```
-
-<p>4. Run the client</p>
-
-```
-npm run dev
-```
-
-<p>5. Navigate to the server folder</p>
-
-```
-cd Contester/contester_server
+```sh
+git clone https://github.com/oiibar/Contester.git && cd Contester
+cp .env.example .env                       # set DB_PASSWORD to a random string
+docker compose up -d --build
+docker compose run --rm piston-install      # judge runtimes, about 1 GB, first time only
+docker compose --profile seed run --rm seed # demo contests, problems and users
+scripts/smoke.sh
 ```
 
-<p>6. Run application</p>
+| What | Where |
+|---|---|
+| App | http://localhost:3200 |
+| Demo logins | `alice@contester.dev` (participant), `admin@contester.dev` (admin); password `Demo-password-1` |
+| Outgoing mail (Mailpit) | http://localhost:8027 |
+| API docs (Swagger UI) | http://localhost:3200/api/docs |
+| Metrics | `docker compose --profile observability up -d`, then Grafana at http://localhost:3201 |
 
+## Architecture
+
+```mermaid
+flowchart LR
+  browser((Browser)) --> web[web: nginx + React SPA]
+  web -->|/api| api[api: Spring Boot]
+  api --> db[(PostgreSQL)]
+  api -->|private network| piston[Piston sandbox]
 ```
-mvn spring-boot:run
+
+- **Frontend:** React 19, TypeScript, Vite, Redux Toolkit Query, Monaco
+  editor, SCSS.
+- **Backend:** Java 21, Spring Boot 4, Spring Security (server-side sessions,
+  CSRF), Spring Session JDBC, Flyway, Hibernate and JDBC.
+- **Judge:** submissions are queued in PostgreSQL (`FOR UPDATE SKIP LOCKED`).
+  Workers in the API run the tests in Piston, with retries and recovery.
+- **Operations:** Docker Compose, Caddy (HTTPS) in production, Prometheus,
+  Grafana, GitHub Actions.
+
+Details: [architecture](docs/architecture.md) and the
+[decision records](docs/adr).
+
+## Documentation
+
+| Topic | |
+|---|---|
+| [Architecture](docs/architecture.md) | Containers, modules, request and judging flows |
+| [API](docs/api.md) | Endpoints, errors, authentication |
+| [Database](docs/database.md) | Schema, indexes, seed data |
+| [Judge](docs/judge.md) | Languages, verdicts, sandbox, limits |
+| [Security](docs/security.md) | Threat model and controls ([reporting](SECURITY.md)) |
+| [Testing](docs/testing.md) | Test suites and how to run them |
+| [Performance](docs/performance.md) | Load tests and query measurements |
+| [Deployment](docs/deployment.md) | Production setup and releases |
+| [Runbook](docs/runbook.md) | Operations and incidents |
+| [Disaster recovery](docs/disaster-recovery.md) | Backups and restore |
+| [Audit](docs/audit.md) | What was wrong with the first prototype |
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for running the backend and frontend
+outside Docker, and for the checks to run before a pull request:
+
+```sh
+cd backend && ./mvnw verify
+cd frontend && npm run lint && npm run typecheck && npm test
 ```
 
-<h2>💻 Built with</h2>
+## Project status
 
-Technologies used in the project:
-
-- ReactJS
-- Java (SpringBoot)
-- TypeScript
-- PostgreSQL
-- SASS/SCSS
-- judge0
-
-Here are some screenshots of the project:
-
-<p align="center">
-  <img src="./previews/contests.png" alt="Screenshot">
-  <img src="./previews/editor.png" alt="Screenshot">
-  <img src="./previews/testcases.png" alt="Screenshot">
-  <img src="./previews/leaderboard.png" alt="Screenshot">
-  <img src="./previews/profile.png" alt="Screenshot">
-</p>
-
-<h2>💖Like my work?</h2>
-
-Feel free to contact me<p><a href="contact-me-neon.vercel.app">contact-me-neon.vercel.app</a></p>
+Version 1.0.0 is ready for release; see [CHANGELOG.md](CHANGELOG.md). No
+license has been chosen yet, so all rights are reserved by the author until
+one is added.
