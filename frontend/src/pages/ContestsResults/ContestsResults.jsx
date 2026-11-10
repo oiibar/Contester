@@ -32,7 +32,15 @@ const ContestResult = () => {
   console.log(past);
 
   if (past.length === 0) {
-    return <p>No past contests</p>;
+    return (
+        <div className="empty-state">
+          <div className="empty-icon">🏆</div>
+          <h2>No Past Contests Available</h2>
+          <p>
+            There are currently no past contests to display. Please complete one first.
+          </p>
+        </div>
+    );
   }
 
   return (
