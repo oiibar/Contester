@@ -175,7 +175,7 @@ Global points = sum of points of every distinct problem the user has solved
 | GET | `/contests/{id}` | public | `200 ContestDetail` | |
 | PUT | `/contests/{id}/registration` | user | `200 ContestSummary` | Idempotent. `422` after the contest ended |
 | DELETE | `/contests/{id}/registration` | user | `204` | Only before the start (`422` otherwise) |
-| GET | `/contests/{id}/standings?page&size` | public | `200 Standings` | Only once started |
+| GET | `/contests/{id}/standings?page&size` | public | `200 Standings` | `422` before the contest starts |
 
 ```ts
 interface Standings {
@@ -200,7 +200,7 @@ participants without submissions appear with 0 points.
 | Method | Path | Who | Body | Success | Notes |
 |---|---|---|---|---|---|
 | GET | `/problems/{id}` | public | – | `200 ProblemDetail` | `404` before the contest starts (admins excepted) |
-| POST | `/problems/{id}/run` | user | `{language, sourceCode, input}` | `200 RunResult` | Runs once on custom input. 10/min per user |
+| POST | `/problems/{id}/run` | user | `{language, sourceCode, input}` | `200 RunResult` | Runs once on custom input. 10/min per user. `503` when the judge is unreachable |
 | POST | `/problems/{id}/submissions` | user | `{language, sourceCode, clientRequestId}` | `202 Submission` | Queued for judging. Replay with the same `clientRequestId` returns `200` with the original; a different payload returns `409`. 6/min per user. While the contest runs the user is registered automatically |
 | GET | `/submissions/{id}` | owner, admin | – | `200 Submission` (with `sourceCode`, `results`) | Poll until status is final |
 | GET | `/submissions?problemId&contestId&page&size` | user | – | `200 Page<Submission>` | The caller's own submissions, newest first |
@@ -215,13 +215,19 @@ interface RunResult {
 
 `sourceCode` ≤ 64 KB, `input` ≤ 64 KB. Output is compared line by line
 after trimming trailing whitespace on each line and trailing blank lines.
-Judging stops at the first failing test.
+Judging stops at the first failing test. Time limits apply to CPU time;
+Java gets `2 × limit + 3 s` because Piston compiles Java inside the run
+stage ([judge.md](judge.md#languages)). If the judge stays unavailable for
+three attempts, the submission ends as `INTERNAL_ERROR`.
 
 ### Languages
 
 | Method | Path | Who | Success |
 |---|---|---|---|
 | GET | `/languages` | public | `200 [{id: Language, name, version, monaco, template}]` |
+
+`monaco` is the editor's language mode and `template` the starter code shown
+in the editor.
 
 ### Discussions
 
