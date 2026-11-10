@@ -1,0 +1,32 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.local.properties
+backend/src/main/resources/application-local.*
+
+# Build output
+target/
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Load-test output (results that are documented live in docs/performance.md)
+performance/k6/results/
+
+# Backups made by scripts/backup.sh
+backups/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local scratch files of the author
+PROMPT.md
+insomnia/
