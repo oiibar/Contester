@@ -1,32 +1,24 @@
 global:
-  scrape_interval: 5s
+  scrape_interval: 15s
   evaluation_interval: 15s
 
 rule_files:
   - /etc/prometheus/alert_rules.yml
 
 scrape_configs:
-  - job_name: 'spring-backend'
-    metrics_path: '/actuator/prometheus'
+  - job_name: api
+    metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ['backend:8080']
+      - targets: ["api:8080"]
         labels:
-          application: 'spring-backend'
-          tier: 'backend'
-    scrape_interval: 5s
+          tier: backend
 
-  - job_name: 'nginx-frontend'
+  - job_name: nginx
     static_configs:
-      - targets: ['nginx-exporter:9113']
+      - targets: ["nginx-exporter:9113"]
         labels:
-          application: 'nginx-frontend'
-          tier: 'frontend'
-    scrape_interval: 5s
+          tier: frontend
 
-  - job_name: 'node-exporter'
+  - job_name: prometheus
     static_configs:
-      - targets: ['node-exporter:9100']
-        labels:
-          exporter: 'node'
-          tier: 'infrastructure'
-    scrape_interval: 15s
+      - targets: ["localhost:9090"]

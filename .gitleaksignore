@@ -1,0 +1,12 @@
+# Known secrets in the history of the first prototype (JDoodle API credentials,
+# JWT signing secret, database password). They are no longer used and are
+# treated as compromised; see docs/security.md and docs/audit.md. Only these
+# exact findings are ignored, so any new leak still fails CI.
+4ee7de6a85754897f3eb3a8a73fd561b388748be:backend/src/main/resources/application.properties:generic-api-key:29
+4ee7de6a85754897f3eb3a8a73fd561b388748be:backend/src/main/resources/application.properties:generic-api-key:29
+114e6419b26c0b74e4d6f3d66558662633064156:contester_server/src/main/java/com/example/tutorial/controllers/SubmissionController.java:generic-api-key:31
+81f93e844b11908f8230a26a4dc343258ea59e90:contester_server/src/main/resources/application.properties:generic-api-key:12
+81f93e844b11908f8230a26a4dc343258ea59e90:contester_server/src/main/resources/application.properties:generic-api-key:12
+f39fce27871c1b2740e90f9ff4e8d8b45621ae9d:contester_server/src/main/java/com/example/tutorial/config/JwtService.java:generic-api-key:19
+f39fce27871c1b2740e90f9ff4e8d8b45621ae9d:contester_server/src/main/java/com/example/tutorial/config/JwtService.java:generic-api-key:19
+f39fce27871c1b2740e90f9ff4e8d8b45621ae9d:contester_server/src/main/java/com/example/tutorial/controllers/SubmissionController.java:generic-api-key:27

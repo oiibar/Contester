@@ -19,10 +19,39 @@ groups:
           description: "More than 0.5% of API requests returned 5xx over the last few minutes. Check logs and dependencies."
 
       - alert: ContesterBackendUnreachable
-        expr: up{job="spring-backend"} == 0
+        expr: up{job="api"} == 0
         for: 30s
         labels:
           severity: critical
         annotations:
           summary: "Backend target down (Contester)"
           description: "Prometheus cannot scrape the Spring Boot actuator. Container stopped, crash loop, or network issue."
+
+  - name: contester_judge
+    interval: 30s
+    rules:
+      - alert: ContesterJudgeBacklog
+        expr: contester_judge_queue > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Judge queue backlog (Contester)"
+          description: "More than 20 submissions have waited for 5 minutes. Check that Piston is up (/actuator/health) and that workers are running."
+
+      - alert: ContesterJudgeInternalErrors
+        expr: sum(increase(contester_judge_verdicts_total{verdict="INTERNAL_ERROR"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Submissions ended in INTERNAL_ERROR (Contester)"
+          description: "The judge gave up on submissions after retries. Check Piston logs, then rejudge the affected problems from the admin UI."
+
+      - alert: ContesterSlowJudging
+        expr: histogram_quantile(0.95, sum(rate(contester_judge_duration_seconds_bucket[10m])) by (le)) > 30
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "p95 judging time above 30 s (Contester)"
+          description: "Judging is slow; consider more workers or a larger Piston host (docs/performance.md)."

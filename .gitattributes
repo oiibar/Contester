@@ -1,0 +1,10 @@
+# Normalise line endings; shell scripts must stay LF to run in containers.
+* text=auto eol=lf
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.jar binary
