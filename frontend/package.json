@@ -1,76 +1,60 @@
 {
-  "name": "client",
-  "version": "0.1.0",
-  "options": {
-    "proxy": "http://localhost:8080"
-  },
+  "name": "@contester/web",
   "private": true,
-  "dependencies": {
-    "@monaco-editor/react": "^4.6.0",
-    "@reduxjs/toolkit": "^2.5.1",
-    "@testing-library/user-event": "^13.5.0",
-    "css-loader": "^7.1.2",
-    "jwt-decode": "^4.0.0",
-    "monaco-editor": "^0.52.2",
-    "monaco-themes": "^0.4.4",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-icons": "^5.5.0",
-    "react-redux": "^9.2.0",
-    "react-router": "^7.0.1",
-    "react-router-dom": "^7.13.1",
-    "react-scripts": "5.0.1",
-    "react-select": "^5.10.1",
-    "react-window": "^2.1.0",
-    "style-loader": "^4.0.0",
-    "web-vitals": "^2.1.4"
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Contester web client (React, Vite, Redux Toolkit)",
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "jest --watchAll --verbose --coverage",
-    "eject": "react-scripts eject",
-    "analyze": "source-map-explorer 'build/static/js/*.js'"
+    "dev": "vite",
+    "build": "tsc -b && vite build && node scripts/generate-seo.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage",
+    "test:e2e": "playwright test"
   },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+  "dependencies": {
+    "@monaco-editor/react": "4.7.0",
+    "@reduxjs/toolkit": "2.14.0",
+    "monaco-editor": "0.57.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "react-redux": "9.3.1",
+    "react-router": "7.18.5",
+    "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.28.3",
-    "@babel/preset-react": "^7.27.1",
-    "@eslint/js": "^9.35.0",
-    "@shikijs/monaco": "^3.7.0",
-    "@testing-library/jest-dom": "^6.8.0",
-    "@testing-library/react": "^16.3.0",
-    "@types/jest": "^30.0.0",
-    "@types/react": "^19.0.3",
-    "@types/react-dom": "^19.0.2",
-    "babel-jest": "^30.1.2",
-    "eslint": "^8.57.1",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.4",
-    "eslint-plugin-react": "^7.37.5",
-    "globals": "^16.3.0",
-    "identity-obj-proxy": "^3.0.0",
-    "jest": "^27.5.1",
-    "prettier": "^3.6.2",
-    "sass": "^1.83.1",
-    "sass-loader": "^10.5.2",
-    "source-map-explorer": "^2.5.3"
+    "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.9",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "@vitest/coverage-v8": "3.2.7",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint-plugin-react-refresh": "0.4.26",
+    "globals": "16.5.0",
+    "jsdom": "26.1.0",
+    "prettier": "3.9.10",
+    "sass": "1.108.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
   }
 }
