@@ -64,6 +64,16 @@ class StandingsIT extends IntegrationTest {
                 .andExpect(jsonPath("$.rows.items[3].points").value(0))
                 .andExpect(jsonPath("$.rows.items[3].rank").value(4));
 
+        // Ranks and totals are global, not per page; a page past the end still reports the total.
+        getAs(null, "/api/v1/contests/" + contest + "/standings?page=1&size=3")
+                .andExpect(jsonPath("$.rows.totalItems").value(4))
+                .andExpect(jsonPath("$.rows.items.length()").value(1))
+                .andExpect(jsonPath("$.rows.items[0].username").value("dee"))
+                .andExpect(jsonPath("$.rows.items[0].rank").value(4));
+        getAs(null, "/api/v1/contests/" + contest + "/standings?page=5&size=3")
+                .andExpect(jsonPath("$.rows.totalItems").value(4))
+                .andExpect(jsonPath("$.rows.items.length()").value(0));
+
         // The global leaderboard counts every distinct solved problem, including practice.
         getAs(null, "/api/v1/leaderboard")
                 .andExpect(jsonPath("$.items[0].username").value("ann"))

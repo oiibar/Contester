@@ -34,27 +34,31 @@ public class StandingsService {
 
     static final int PENALTY_PER_REJECTION = 10;
 
-    /** Per (user, problem): first acceptance time and rejected attempts before it (or in total). */
-    private static final String CELLS_CTE = """
-            counted AS (
-                SELECT user_id, problem_id, status, created_at
-                FROM submissions
-                WHERE contest_id = :contestId AND in_contest
-                  AND status IN ('ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED',
-                                 'MEMORY_LIMIT_EXCEEDED', 'RUNTIME_ERROR')
-            ),
-            first_ac AS (
-                SELECT user_id, problem_id, min(created_at) AS ac_at
-                FROM counted WHERE status = 'ACCEPTED' GROUP BY user_id, problem_id
-            ),
-            cells AS (
-                SELECT c.user_id, c.problem_id, f.ac_at,
-                       count(*) FILTER (WHERE f.ac_at IS NULL OR c.created_at < f.ac_at) AS rejected
-                FROM counted c
-                LEFT JOIN first_ac f ON f.user_id = c.user_id AND f.problem_id = c.problem_id
-                GROUP BY c.user_id, c.problem_id, f.ac_at
-            )
-            """;
+    /**
+     * One row per (participant, problem) with the first acceptance time and the rejected attempts
+     * before it. A single pass over the contest's submissions (window function, served in order by
+     * {@code idx_submissions_contest_standings}); {@code filter} narrows it to some users.
+     */
+    private static String cellsCte(String filter) {
+        return """
+                judged AS (
+                    SELECT user_id, problem_id, created_at,
+                           min(created_at) FILTER (WHERE status = 'ACCEPTED')
+                               OVER (PARTITION BY user_id, problem_id) AS ac_at
+                    FROM submissions
+                    WHERE contest_id = :contestId AND in_contest %s
+                      AND status IN ('ACCEPTED', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED',
+                                     'MEMORY_LIMIT_EXCEEDED', 'RUNTIME_ERROR')
+                ),
+                cells AS (
+                    SELECT user_id, problem_id, ac_at,
+                           count(*) FILTER (WHERE ac_at IS NULL OR created_at < ac_at) AS rejected
+                    FROM judged GROUP BY user_id, problem_id, ac_at
+                )
+                """.formatted(filter);
+    }
+
+    private static final String CELLS_CTE = cellsCte("");
 
     private static final String RANKED_SQL = "WITH " + CELLS_CTE + """
             , participants AS (
@@ -73,7 +77,8 @@ public class StandingsService {
                 GROUP BY pa.user_id
             )
             SELECT t.user_id, t.points, t.penalty, u.username, u.country,
-                   rank() OVER (ORDER BY t.points DESC, t.penalty ASC) AS rnk
+                   rank() OVER (ORDER BY t.points DESC, t.penalty ASC) AS rnk,
+                   count(*) OVER () AS total
             FROM totals t JOIN users u ON u.id = t.user_id
             ORDER BY rnk, lower(u.username)
             LIMIT :limit OFFSET :offset
@@ -87,7 +92,7 @@ public class StandingsService {
             ) participants
             """;
 
-    private static final String PAGE_CELLS_SQL = "WITH " + CELLS_CTE + """
+    private static final String PAGE_CELLS_SQL = "WITH " + cellsCte("AND user_id IN (:userIds)") + """
             SELECT user_id, problem_id, rejected, ac_at,
                    floor(extract(EPOCH FROM ac_at - :startsAt) / 60) AS solved_minute
             FROM cells WHERE user_id IN (:userIds)
@@ -123,20 +128,26 @@ public class StandingsService {
         Map<String, Object> params = new HashMap<>();
         params.put("contestId", contestId);
         params.put("startsAt", ts(contest.getStartsAt()));
-        long total = jdbc.sql(COUNT_SQL).params(params).query(Long.class).single();
-
         params.put("limit", page.size());
         params.put("offset", page.offset());
+        long[] total = {-1};
         List<Ranked> ranked = jdbc.sql(RANKED_SQL)
                 .params(params)
-                .query((rs, i) -> new Ranked(
-                        rs.getLong("user_id"),
-                        rs.getInt("rnk"),
-                        rs.getString("username"),
-                        rs.getString("country"),
-                        rs.getInt("points"),
-                        rs.getLong("penalty")))
+                .query((rs, i) -> {
+                    total[0] = rs.getLong("total");
+                    return new Ranked(
+                            rs.getLong("user_id"),
+                            rs.getInt("rnk"),
+                            rs.getString("username"),
+                            rs.getString("country"),
+                            rs.getInt("points"),
+                            rs.getLong("penalty"));
+                })
                 .list();
+        if (ranked.isEmpty()) {
+            // Past the last page (or no participants): the window count has no row to ride on.
+            total[0] = jdbc.sql(COUNT_SQL).params(params).query(Long.class).single();
+        }
 
         Map<CellKey, ProblemCell> cells = new HashMap<>();
         if (!ranked.isEmpty()) {
@@ -164,6 +175,6 @@ public class StandingsService {
                     .toList();
             rows.add(new StandingsRow(r.rank(), r.username(), r.country(), r.points(), r.penalty(), row));
         }
-        return new Standings(header, PageResponse.of(rows, page, total));
+        return new Standings(header, PageResponse.of(rows, page, total[0]));
     }
 }
