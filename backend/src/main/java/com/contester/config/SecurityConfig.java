@@ -50,7 +50,9 @@ public class SecurityConfig {
                         // Only reachable on the internal network; the public proxies return 404.
                         .requestMatchers("/actuator/prometheus")
                         .permitAll()
-                        .requestMatchers("/api/docs", "/api/docs/**")
+                        // Swagger UI (only when SWAGGER_ENABLED): /api/docs redirects to its assets
+                        // under /api/swagger-ui.
+                        .requestMatchers("/api/docs", "/api/docs/**", "/api/swagger-ui/**")
                         .permitAll()
                         // Authentication
                         .requestMatchers(HttpMethod.GET, API + "/auth/csrf")
