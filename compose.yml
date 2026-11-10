@@ -1,0 +1,193 @@
+# Contester: the whole stack on one machine.
+#
+#   cp .env.example .env            # then set DB_PASSWORD
+#   docker compose up -d --build
+#   docker compose --profile seed run --rm seed        # optional demo data
+#   open http://localhost:3200                         # app
+#   open http://localhost:8027                         # Mailpit (outgoing mail)
+#
+#   docker compose --profile observability up -d       # + Prometheus, Grafana
+#
+# The first start downloads the judge runtimes (about 1.5 GB) through the
+# piston-install job; until it finishes, submissions wait in the queue.
+# See docs/deployment.md for production (compose.prod.yml).
+
+name: contester
+
+x-api-environment: &api-environment
+  DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-contester}
+  DB_USERNAME: ${DB_USERNAME:-contester}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  APP_URL: ${APP_URL:-http://localhost:3200}
+  PISTON_URL: http://piston:2000
+  JUDGE_WORKERS: ${JUDGE_WORKERS:-2}
+  JUDGE_PARALLEL_TESTS: ${JUDGE_PARALLEL_TESTS:-4}
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_AUTH: ${SMTP_AUTH:-false}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+  MAIL_FROM: ${MAIL_FROM:-Contester <no-reply@contester.local>}
+  # Plain HTTP on localhost; compose.prod.yml turns this on behind HTTPS.
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+  LOG_FORMAT: ${LOG_FORMAT:-ecs}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SEED_PASSWORD: ${SEED_PASSWORD:-Demo-password-1}
+
+services:
+  db:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-contester}
+      POSTGRES_USER: ${DB_USERNAME:-contester}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Loopback only, for psql and IDEs. Remove in production.
+      - "127.0.0.1:${DB_PORT:-5435}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8027}:8025"
+
+  piston:
+    # Pinned by digest: the image has no version tags. Verdicts depend on the
+    # runtime versions, which scripts/piston-install.sh pins separately.
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    restart: unless-stopped
+    # Piston needs privileges to create its sandboxes (cgroups and namespaces).
+    # Each job runs as an unprivileged user without network access; the API is
+    # never published, only the api and piston-install services can reach it.
+    privileged: true
+    environment:
+      PISTON_RUN_TIMEOUT: "50000"
+      PISTON_RUN_CPU_TIME: "25000"
+      PISTON_COMPILE_TIMEOUT: "15000"
+      PISTON_COMPILE_CPU_TIME: "15000"
+      PISTON_OUTPUT_MAX_SIZE: "2097152"
+      PISTON_MAX_CONCURRENT_JOBS: "8"
+    volumes:
+      - piston-packages:/piston/packages
+    tmpfs:
+      - /piston/jobs:exec,uid=1000,gid=1000,mode=711
+    networks: [judge]
+
+  piston-install:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    command: ["sh", "/scripts/piston-install.sh"]
+    environment:
+      PISTON_URL: http://piston:2000
+    volumes:
+      - ./scripts/piston-install.sh:/scripts/piston-install.sh:ro
+    depends_on:
+      piston:
+        condition: service_started
+    networks: [judge]
+
+  api:
+    build:
+      context: ./backend
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    image: contester-api:${APP_VERSION:-dev}
+    restart: unless-stopped
+    environment: *api-environment
+    depends_on:
+      db:
+        condition: service_healthy
+      piston:
+        condition: service_started
+    networks: [default, judge]
+
+  # One-off: docker compose --profile seed run --rm seed
+  seed:
+    image: contester-api:${APP_VERSION:-dev}
+    profiles: [seed]
+    environment:
+      <<: *api-environment
+      SEED_ENABLED: "true"
+    command:
+      - --spring.main.web-application-type=none
+      - --app.judge.workers=0
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        SITE_URL: ${APP_URL:-http://localhost:3200}
+    image: contester-web:${APP_VERSION:-dev}
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: api:8080
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3200}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # ---- Observability (profile) ----------------------------------------------
+  prometheus:
+    image: prom/prometheus:v3.12.0
+    profiles: [observability]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9091}:9090"
+
+  grafana:
+    image: grafana/grafana:13.0.2
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # Defaults to admin/admin on localhost; Grafana asks for a new one at first login.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3201}:3000"
+    depends_on: [prometheus]
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.5.0
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["--nginx.scrape-uri=http://web:8080/nginx_status"]
+    depends_on: [web]
+
+networks:
+  default: {}
+  # Piston and the services that talk to it. Not internal: package installs
+  # download from GitHub. Sandboxed jobs themselves have no network.
+  judge: {}
+
+volumes:
+  db-data:
+  piston-packages:
+  prometheus-data:
+  grafana-data:

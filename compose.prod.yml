@@ -1,0 +1,71 @@
+# Production overrides: HTTPS through Caddy, no host ports except 80/443,
+# prebuilt images from the registry, real SMTP.
+#
+#   docker compose -f compose.yml -f compose.prod.yml up -d
+#
+# Requires in .env: DB_PASSWORD, DOMAIN, ACME_EMAIL, IMAGE_PREFIX, APP_VERSION
+# and the SMTP_* settings. See docs/deployment.md.
+
+services:
+  db:
+    ports: !reset []
+
+  # Real mail goes through SMTP_HOST; the development mail catcher is not started.
+  mailpit:
+    profiles: [dev-only]
+
+  api:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX, e.g. ghcr.io/you}/contester-api:${APP_VERSION:?Set APP_VERSION}
+    build: !reset null
+    environment:
+      APP_URL: https://${DOMAIN:?Set DOMAIN}
+      COOKIE_SECURE: "true"
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      FORWARD_HEADERS_STRATEGY: native
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  seed:
+    image: ${IMAGE_PREFIX}/contester-api:${APP_VERSION}
+
+  web:
+    image: ${IMAGE_PREFIX}/contester-web:${APP_VERSION}
+    build: !reset null
+    ports: !reset []
+
+  piston:
+    deploy:
+      resources:
+        limits:
+          # Bounds the judge as a whole; each run also has its own memory limit.
+          cpus: "2"
+          memory: 4g
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [web]
+
+  prometheus:
+    ports: !reset []
+
+  grafana:
+    ports: !reset []
+
+volumes:
+  caddy-data:
+  caddy-config:

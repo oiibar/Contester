@@ -1,0 +1,148 @@
+# All environment-specific values come from environment variables (see
+# ../.env.example). Required values have no default, so a missing one stops
+# the application at startup with the variable's name in the error.
+
+spring:
+  application:
+    name: contester-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  session:
+    jdbc:
+      initialize-schema: never
+      cleanup-cron: "0 */10 * * * *"
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-swallow-size: 2MB
+    max-http-form-post-size: 0
+    connection-timeout: 20s
+    remoteip:
+      # Trust exactly the reverse proxy in front of the API (nginx/Caddy on a
+      # private Docker network); it overwrites X-Forwarded-For.
+      internal-proxies: "10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3}|127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        name: CONTESTER_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:true}
+        path: /
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: contester-api
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    version: ${APP_VERSION:dev}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+    path: /api/docs/openapi.json
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+    path: /api/docs
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:ecs}
+  level:
+    root: ${LOG_LEVEL:INFO}
+    org.hibernate.SQL: WARN
+
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${APP_ENV:local}
+  send-default-pii: false
+  traces-sample-rate: 0.0
+
+app:
+  url: ${APP_URL:http://localhost:3200}
+  mail:
+    enabled: ${MAIL_ENABLED:true}
+    from: ${MAIL_FROM:Contester <no-reply@contester.local>}
+  judge:
+    piston-url: ${PISTON_URL:http://localhost:2000}
+    workers: ${JUDGE_WORKERS:2}
+    # Tests of one submission run concurrently in batches of this size. Keep
+    # workers x parallel-tests <= PISTON_MAX_CONCURRENT_JOBS.
+    parallel-tests: ${JUDGE_PARALLEL_TESTS:4}
+    poll-interval: ${JUDGE_POLL_INTERVAL:500ms}
+    max-attempts: 3
+    stale-after: 5m
+    # Longest Piston call: compile (15 s) plus a 10 s Java limit with wall-clock headroom.
+    request-timeout: 90s
+  rate-limits:
+    login-per-minute: ${RATE_LIMIT_LOGIN:10}
+    register-per-hour: ${RATE_LIMIT_REGISTER:20}
+    run-per-minute: ${RATE_LIMIT_RUN:10}
+    submit-per-minute: ${RATE_LIMIT_SUBMIT:6}
+    comment-per-minute: ${RATE_LIMIT_COMMENT:5}
+    password-reset-per-hour: ${RATE_LIMIT_RESET:5}
+  seed:
+    enabled: ${SEED_ENABLED:false}
+    password: ${SEED_PASSWORD:Demo-password-1}

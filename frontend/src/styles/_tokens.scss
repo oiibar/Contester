@@ -1,0 +1,91 @@
+// Design tokens as CSS custom properties. Light is the default; dark follows
+// the operating system preference.
+
+:root {
+  color-scheme: light dark;
+
+  --font-sans:
+    'Roboto', 'Inter', system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --color-bg: #f8f9fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f4f7;
+  --color-border: #e3e6ec;
+  --color-border-strong: #cfd4dd;
+  --color-text: #1b1f29;
+  --color-text-muted: #5b6474;
+  --color-text-subtle: #646d7c;
+
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-accent-soft: #eef0ff;
+  --color-accent-text: #3730a3;
+  --color-on-accent: #ffffff;
+
+  --color-success: #147a3a;
+  --color-success-soft: #e8f6ed;
+  --color-danger: #c62828;
+  --color-danger-hover: #a91f1f;
+  --color-danger-soft: #fdecec;
+  --color-warning: #a35c00;
+  --color-warning-soft: #fff4e0;
+  --color-info: #1d4ed8;
+  --color-info-soft: #e8efff;
+  --color-neutral-soft: #eef0f3;
+
+  --focus-ring: 0 0 0 3px rgb(79 70 229 / 45%);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%);
+  --shadow-md: 0 4px 16px rgb(16 24 40 / 8%);
+  --shadow-lg: 0 16px 48px rgb(16 24 40 / 18%);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --header-height: 60px;
+  --content-width: 1200px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1117;
+    --color-surface: #171a22;
+    --color-surface-2: #1f232d;
+    --color-border: #2a2f3b;
+    --color-border-strong: #3a4050;
+    --color-text: #e8eaf0;
+    --color-text-muted: #a3aab8;
+    --color-text-subtle: #858d9c;
+
+    --color-accent: #818cf8;
+    --color-accent-hover: #a5b4fc;
+    --color-accent-soft: #23264a;
+    --color-accent-text: #c7d2fe;
+    --color-on-accent: #0f1117;
+
+    --color-success: #4ade80;
+    --color-success-soft: #14291c;
+    --color-danger: #f87171;
+    --color-danger-hover: #fca5a5;
+    --color-danger-soft: #3a1717;
+    --color-warning: #fbbf24;
+    --color-warning-soft: #33270b;
+    --color-info: #93c5fd;
+    --color-info-soft: #172338;
+    --color-neutral-soft: #252a35;
+
+    --focus-ring: 0 0 0 3px rgb(129 140 248 / 55%);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 4px 16px rgb(0 0 0 / 40%);
+    --shadow-lg: 0 16px 48px rgb(0 0 0 / 60%);
+  }
+}
