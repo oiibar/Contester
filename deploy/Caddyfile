@@ -1,0 +1,26 @@
+# HTTPS for Contester. Caddy obtains and renews the certificate for {$DOMAIN}.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# HSTS only here, where HTTPS is guaranteed.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	# Metrics and actuator stay internal (nginx also returns 404 for /actuator).
+	@internal path /actuator* /nginx_status
+	respond @internal 404
+
+	reverse_proxy web:8080 {
+		# Clients cannot inject X-Forwarded-For: Caddy trusts no upstream proxy
+		# by default and sets the header from the TCP peer address.
+		header_up X-Forwarded-Proto https
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
